@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shalom Choir Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: single column mobile-first; list view and editor view swap in place */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1b2420; --muted:#66726b; --line:#dfe5e1;
+  --accent:#1f6b52; --accent-fg:#ffffff; --warn:#b4540a; --bad:#b3261e; --ok:#1f6b52;
+  --font:'Inter','Noto Sans Ethiopic',system-ui,sans-serif;
+  --font-am:'Noto Sans Ethiopic','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121815; --surface:#1a221e; --fg:#e9efeb; --muted:#92a199; --line:#2b3631;
+  --accent:#4fbf97; --accent-fg:#08140f; --warn:#e59a55; --bad:#f2837a; --ok:#4fbf97; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121815; --surface:#1a221e; --fg:#e9efeb; --muted:#92a199; --line:#2b3631;
+  --accent:#4fbf97; --accent-fg:#08140f; --warn:#e59a55; --bad:#f2837a; --ok:#4fbf97; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:16px 48px}
+.wrap{max-width:680px;margin:0 auto}
+h1{font-size:1.25rem;margin:0;font-weight:600}
+h2{font-size:1rem;margin:0 0 8px;font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.muted{color:var(--muted);font-size:.875rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label{display:block;font-size:.8125rem;font-weight:500;margin-bottom:4px}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=url],input[type=search],textarea,select{
+  width:100%;min-width:0;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:200px;resize:vertical;font-family:var(--font-am);line-height:1.7}
+input:focus,textarea:focus,button:focus-visible,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;font-weight:500;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:10px 14px;cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.danger{color:var(--bad)}
+button.small{min-height:36px;padding:6px 10px;font-size:.875rem}
+button:disabled{opacity:.55;cursor:default}
+.song{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px}
+.song .num{font-variant-numeric:tabular-nums;color:var(--muted);min-width:2.5ch;text-align:right}
+.song .t{font-family:var(--font-am);font-weight:600;overflow-wrap:anywhere}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.badge{font-size:.75rem;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+.badge.ok{color:var(--ok);border-color:currentColor}
+.badge.warn{color:var(--warn);border-color:currentColor}
+.rec{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.rec audio{width:100%;margin-top:8px}
+.check{display:flex;gap:10px;align-items:center;font-size:1rem;font-weight:400}
+.check input{width:20px;height:20px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);z-index:5;font-size:.9375rem}
+.err{color:var(--bad);font-size:.875rem}
+@media (prefers-reduced-motion:no-preference){button{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- First-time setup -->
+<section id="v-setup" hidden class="stack">
+  <h1>ሰላም ኳያር · Setup</h1>
+  <p class="muted">Paste your Supabase project URL and the anon public key (Project Settings, then API). This is saved only in this browser. Never paste the service_role key.</p>
+  <form id="f-setup" class="card stack">
+    <div><label for="s-url">Project URL</label><input id="s-url" type="url" placeholder="https://xxxx.supabase.co" required autocomplete="off"></div>
+    <div><label for="s-key">Anon public key</label><input id="s-key" type="password" required autocomplete="off"></div>
+    <button class="primary" type="submit">Save and continue</button>
+  </form>
+</section>
+
+<!-- Login -->
+<section id="v-login" hidden class="stack">
+  <h1>ሰላም ኳያር · Admin</h1>
+  <form id="f-login" class="card stack">
+    <div><label for="l-email">Email</label><input id="l-email" type="email" required autocomplete="username"></div>
+    <div><label for="l-pass">Password</label><input id="l-pass" type="password" required autocomplete="current-password"></div>
+    <div id="l-err" class="err" hidden></div>
+    <button class="primary" type="submit" id="l-btn">Sign in</button>
+    <button type="button" class="small" id="l-reset">Change Supabase project</button>
+  </form>
+</section>
+
+<!-- Song list -->
+<section id="v-list" hidden>
+  <div class="top">
+    <h1>Songs <span class="muted" id="count"></span></h1>
+    <div class="row">
+      <button class="primary small" id="b-new">+ New song</button>
+      <button class="small" id="b-out">Sign out</button>
+    </div>
+  </div>
+  <input id="q" type="search" placeholder="Search by number or title" aria-label="Search songs" style="margin-bottom:12px">
+  <div id="songs" class="stack"></div>
+</section>
+
+<!-- Editor -->
+<section id="v-edit" hidden class="stack">
+  <div class="top">
+    <h1 id="e-head">New song</h1>
+    <button class="small" id="e-back">Back</button>
+  </div>
+  <form id="f-song" class="card stack">
+    <div class="row" style="flex-wrap:nowrap">
+      <div style="width:7rem;flex:none"><label for="e-num">Number</label><input id="e-num" type="number" min="1" required></div>
+      <div style="flex:1;min-width:0"><label for="e-title">Title</label><input id="e-title" type="text" required></div>
+    </div>
+    <div><label for="e-cat">Category</label><input id="e-cat" type="text" placeholder="e.g. Worship, Praise, Christmas"></div>
+    <div><label for="e-am">Lyrics (Amharic)</label><textarea id="e-am" lang="am"></textarea></div>
+    <div><label for="e-en">Lyrics (English, optional)</label><textarea id="e-en" lang="en" style="min-height:120px;font-family:var(--font)"></textarea></div>
+    <label class="check" for="e-pub"><input id="e-pub" type="checkbox"> Published (visible to the public)</label>
+    <div id="e-err" class="err" hidden></div>
+    <div class="row">
+      <button class="primary" type="submit" id="e-save">Save song</button>
+      <button type="button" class="danger" id="e-del" hidden>Delete song</button>
+    </div>
+  </form>
+
+  <div class="card" id="rec-card" hidden>
+    <h2>Recordings</h2>
+    <p class="muted" style="margin:0 0 12px">Uploads start as drafts. Publish a recording to make it playable by the public. MP3, MP4/AAC, WebM or WAV, up to 50 MB.</p>
+    <div id="recs"></div>
+    <div class="rec">
+      <label for="e-file">Add a recording</label>
+      <input id="e-file" type="file" accept="audio/*">
+      <div id="up-status" class="muted" style="margin-top:6px"></div>
+    </div>
+  </div>
+</section>
+
+</div>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+  var BUCKET='choir-recordings', MAX=50*1024*1024, LS='shalom_cfg';
+  var sb=null, me=null, current=null, all=[];
+  var $=function(id){return document.getElementById(id)};
+  var views=['setup','login','list','edit'];
+
+  function show(name){views.forEach(function(v){$('v-'+v).hidden=(v!==name)});window.scrollTo(0,0)}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  var tt;
+  function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},3200)}
+  function readCfg(){try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}}
+  function saveCfg(c){try{localStorage.setItem(LS,JSON.stringify(c))}catch(e){}}
+  function clearCfg(){try{localStorage.removeItem(LS)}catch(e){}}
+  // two-tap confirm, since the viewer can't show confirm() dialogs reliably
+  function armConfirm(btn,label,action){
+    var armed=false,orig=btn.textContent,timer;
+    btn.onclick=function(){
+      if(!armed){armed=true;btn.textContent=label;timer=setTimeout(function(){armed=false;btn.textContent=orig},4000);return}
+      clearTimeout(timer);armed=false;btn.textContent=orig;action();
+    };
+  }
+
+  // ---- boot
+  function boot(){
+    var c=readCfg();
+    if(!c||!c.url||!c.key){show('setup');return}
+    sb=window.supabase.createClient(c.url,c.key);
+    sb.auth.getSession().then(function(r){
+      if(r.data&&r.data.session){afterLogin(r.data.session.user)}else{show('login')}
+    });
+  }
+
+  $('f-setup').addEventListener('submit',function(e){
+    e.preventDefault();
+    var url=$('s-url').value.trim().replace(/\/+$/,''),key=$('s-key').value.trim();
+    saveCfg({url:url,key:key});boot();
+  });
+  $('l-reset').onclick=function(){clearCfg();show('setup')};
+
+  $('f-login').addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=$('l-btn'),err=$('l-err');err.hidden=true;btn.disabled=true;btn.textContent='Signing in…';
+    sb.auth.signInWithPassword({email:$('l-email').value.trim(),password:$('l-pass').value}).then(function(r){
+      btn.disabled=false;btn.textContent='Sign in';
+      if(r.error){err.textContent=r.error.message;err.hidden=false;return}
+      $('l-pass').value='';afterLogin(r.data.user);
+    });
+  });
+
+  function afterLogin(user){
+    me=user;
+    sb.from('profiles').select('role,is_active').eq('id',user.id).maybeSingle().then(function(r){
+      var p=r.data;
+      if(!p||p.role!=='admin'||!p.is_active){
+        sb.auth.signOut();show('login');
+        var err=$('l-err');err.textContent='This account is not an active admin.';err.hidden=false;return;
+      }
+      loadSongs();
+    });
+  }
+
+  $('b-out').onclick=function(){sb.auth.signOut().then(function(){me=null;show('login')})};
+
+  // ---- list
+  function loadSongs(){
+    show('list');$('songs').innerHTML='<p class="muted">Loading…</p>';
+    sb.from('songs').select('id,song_number,title,category,is_published,lyrics(language),recordings(id,status)')
+      .order('song_number').limit(1000).then(function(r){
+      if(r.error){$('songs').innerHTML='<p class="err">'+esc(r.error.message)+'</p>';return}
+      all=r.data||[];renderList();
+    });
+  }
+  function renderList(){
+    var q=$('q').value.trim().toLowerCase();
+    var rows=all.filter(function(s){return !q||String(s.song_number)===q||(s.title||'').toLowerCase().indexOf(q)>-1||String(s.song_number).indexOf(q)===0});
+    $('count').textContent='('+all.length+')';
+    if(!rows.length){$('songs').innerHTML='<div class="card muted">'+(all.length?'No songs match your search.':'No songs yet. Tap "New song" to add the first one.')+'</div>';return}
+    $('songs').innerHTML=rows.map(function(s){
+      var recs=s.recordings||[],pub=recs.filter(function(x){return x.status==='published'}).length;
+      var ly=(s.lyrics||[]).map(function(l){return l.language}).join(', ');
+      return '<button class="card song" data-id="'+esc(s.id)+'"><span class="num">'+s.song_number+'</span><span style="min-width:0"><span class="t">'+esc(s.title)+'</span><span class="badges" style="display:flex">'
+        +'<span class="badge '+(s.is_published?'ok':'warn')+'">'+(s.is_published?'Published':'Hidden')+'</span>'
+        +'<span class="badge">'+(ly?esc(ly):'No lyrics')+'</span>'
+        +'<span class="badge '+(pub?'ok':'')+'">'+recs.length+' rec'+(recs.length?' ('+pub+' live)':'')+'</span>'
+        +(s.category?'<span class="badge">'+esc(s.category)+'</span>':'')
+        +'</span></span></button>';
+    }).join('');
+  }
+  $('q').addEventListener('input',renderList);
+  $('songs').addEventListener('click',function(e){
+    var b=e.target.closest('.song');if(b)openSong(b.getAttribute('data-id'));
+  });
+  $('b-new').onclick=function(){
+    var next=all.reduce(function(m,s){return Math.max(m,s.song_number)},0)+1;
+    current=null;fillEditor({song_number:next,title:'',category:'',is_published:false},[],[]);
+  };
+
+  // ---- editor
+  function openSong(id){
+    Promise.all([
+      sb.from('songs').select('*').eq('id',id).single(),
+      sb.from('lyrics').select('*').eq('song_id',id),
+      sb.from('recordings').select('*').eq('song_id',id).order('created_at')
+    ]).then(function(r){
+      if(r[0].error){toast(r[0].error.message);return}
+      current=r[0].data;fillEditor(current,r[1].data||[],r[2].data||[]);
+    });
+  }
+  function fillEditor(s,lyrics,recs){
+    show('edit');
+    $('e-head').textContent=current?('Song '+s.song_number):'New song';
+    $('e-num').value=s.song_number;$('e-title').value=s.title||'';$('e-cat').value=s.category||'';
+    $('e-pub').checked=!!s.is_published;$('e-err').hidden=true;
+    var am=lyrics.filter(function(l){return l.language==='Amharic'})[0],en=lyrics.filter(function(l){return l.language==='English'})[0];
+    $('e-am').value=am?am.lyrics_text:'';$('e-en').value=en?en.lyrics_text:'';
+    $('e-del').hidden=!current;
+    if(current){armConfirm($('e-del'),'Tap again to delete song',deleteSong)}
+    $('rec-card').hidden=!current;$('up-status').textContent='';$('e-file').value='';
+    renderRecs(recs);
+  }
+  $('e-back').onclick=function(){loadSongs()};
+
+  $('f-song').addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=$('e-save'),err=$('e-err');err.hidden=true;btn.disabled=true;btn.textContent='Saving…';
+    var row={song_number:parseInt($('e-num').value,10),title:$('e-title').value.trim(),category:$('e-cat').value.trim()||null,is_published:$('e-pub').checked,updated_at:new Date().toISOString()};
+    var op=current?sb.from('songs').update(row).eq('id',current.id).select().single():sb.from('songs').insert(row).select().single();
+    op.then(function(r){
+      if(r.error){fail(r.error.message.indexOf('duplicate')>-1?'That song number is already used.':r.error.message);return null}
+      var wasNew=!current;current=r.data;
+      return saveLyrics(current.id,'Amharic',$('e-am').value).then(function(){return saveLyrics(current.id,'English',$('e-en').value)}).then(function(){
+        btn.disabled=false;btn.textContent='Save song';toast('Song saved');
+        $('e-head').textContent='Song '+current.song_number;$('e-del').hidden=false;
+        armConfirm($('e-del'),'Tap again to delete song',deleteSong);
+        if(wasNew){$('rec-card').hidden=false;renderRecs([])}
+      });
+    }).catch(function(x){fail(x.message||String(x))});
+    function fail(m){btn.disabled=false;btn.textContent='Save song';err.textContent=m;err.hidden=false}
+  });
+  function saveLyrics(songId,lang,text){
+    text=text.trim();
+    if(!text){return sb.from('lyrics').delete().eq('song_id',songId).eq('language',lang).then(chk)}
+    return sb.from('lyrics').upsert({song_id:songId,language:lang,lyrics_text:text},{onConflict:'song_id,language'}).then(chk);
+  }
+  function chk(r){if(r&&r.error)throw r.error;return r}
+
+  function deleteSong(){
+    sb.from('recordings').select('storage_path').eq('song_id',current.id).then(function(r){
+      var paths=(r.data||[]).map(function(x){return x.storage_path});
+      var p=paths.length?sb.storage.from(BUCKET).remove(paths):Promise.resolve();
+      return p.then(function(){return sb.from('songs').delete().eq('id',current.id)});
+    }).then(function(r){
+      if(r&&r.error){toast(r.error.message);return}
+      toast('Song deleted');loadSongs();
+    });
+  }
+
+  // ---- recordings
+  function fmtDur(s){if(!s&&s!==0)return '';var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x}
+  function renderRecs(recs){
+    var box=$('recs');
+    if(!recs.length){box.innerHTML='<p class="muted" style="margin:0">No recordings yet.</p>';return}
+    box.innerHTML=recs.map(function(r,i){
+      var live=r.status==='published';
+      return '<div class="rec" style="'+(i===0?'border-top:0;margin-top:0;padding-top:0':'')+'" data-id="'+esc(r.id)+'" data-path="'+esc(r.storage_path)+'">'
+        +'<div class="row"><span class="badge '+(live?'ok':'warn')+'">'+(live?'Published':'Draft')+'</span>'
+        +'<span class="muted">'+esc(fmtDur(r.duration_seconds))+'</span>'
+        +'<span class="muted" style="margin-left:auto">'+esc((r.created_at||'').slice(0,10))+'</span></div>'
+        +'<div class="row" style="margin-top:8px">'
+        +'<button class="small" data-act="play">Play</button>'
+        +'<button class="small" data-act="toggle">'+(live?'Unpublish':'Publish')+'</button>'
+        +'<button class="small danger" data-act="del">Delete</button></div>'
+        +'<div class="slot"></div></div>';
+    }).join('');
+  }
+  $('recs').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-act]');if(!b)return;
+    var box=b.closest('.rec'),id=box.getAttribute('data-id'),path=box.getAttribute('data-path'),act=b.getAttribute('data-act');
+    if(act==='play'){
+      b.disabled=true;
+      sb.storage.from(BUCKET).createSignedUrl(path,3600).then(function(r){
+        b.disabled=false;
+        if(r.error){toast(r.error.message);return}
+        box.querySelector('.slot').innerHTML='<audio controls autoplay src="'+esc(r.data.signedUrl)+'"></audio>';
+      });
+    }else if(act==='toggle'){
+      var live=b.textContent==='Unpublish';
+      sb.from('recordings').update({status:live?'draft':'published'}).eq('id',id).then(function(r){
+        if(r.error){toast(r.error.message);return}
+        toast(live?'Recording is now a draft':'Recording published');refreshRecs();
+      });
+    }else if(act==='del'){
+      if(b.getAttribute('data-armed')!=='1'){
+        b.setAttribute('data-armed','1');b.textContent='Tap again';
+        setTimeout(function(){b.removeAttribute('data-armed');b.textContent='Delete'},4000);return;
+      }
+      sb.storage.from(BUCKET).remove([path]).then(function(){return sb.from('recordings').delete().eq('id',id)}).then(function(r){
+        if(r&&r.error){toast(r.error.message);return}
+        toast('Recording deleted');refreshRecs();
+      });
+    }
+  });
+  function refreshRecs(){
+    sb.from('recordings').select('*').eq('song_id',current.id).order('created_at').then(function(r){renderRecs(r.data||[])});
+  }
+
+  function getDuration(file){
+    return new Promise(function(res){
+      try{
+        var a=document.createElement('audio'),u=URL.createObjectURL(file);
+        a.preload='metadata';
+        a.onloadedmetadata=function(){var d=isFinite(a.duration)?Math.round(a.duration):null;URL.revokeObjectURL(u);res(d)};
+        a.onerror=function(){URL.revokeObjectURL(u);res(null)};
+        a.src=u;
+      }catch(e){res(null)}
+    });
+  }
+  $('e-file').addEventListener('change',function(){
+    var f=this.files[0],st=$('up-status');if(!f||!current)return;
+    if(f.size>MAX){st.textContent='That file is over 50 MB. Compress it or pick a shorter recording.';this.value='';return}
+    var ext=(f.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp3';
+    var path='song-'+current.song_number+'/'+Date.now()+'.'+ext;
+    st.textContent='Uploading '+(f.size/1048576).toFixed(1)+' MB…';
+    var input=this;
+    getDuration(f).then(function(dur){
+      return sb.storage.from(BUCKET).upload(path,f,{contentType:f.type||'audio/mpeg',upsert:false}).then(function(r){
+        if(r.error)throw r.error;
+        return sb.from('recordings').insert({song_id:current.id,storage_path:path,duration_seconds:dur,status:'draft',uploaded_by:me.id});
+      });
+    }).then(function(r){
+      if(r&&r.error)throw r.error;
+      st.textContent='Uploaded as a draft.';input.value='';toast('Recording uploaded');refreshRecs();
+    }).catch(function(x){st.textContent='Upload failed: '+(x.message||x)});
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
