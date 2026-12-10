@@ -161,9 +161,16 @@ button:disabled{opacity:.55;cursor:default}
     };
   }
 
+  // keep only https://xxxx.supabase.co (drop /rest/v1, /auth/v1, spaces, trailing slash)
+  function cleanUrl(u){
+    u=String(u||'').trim();
+    if(u&&!/^https?:\/\//i.test(u))u='https://'+u;
+    try{return new URL(u).origin}catch(e){return u.replace(/\/+$/,'')}
+  }
   // ---- boot
   function boot(){
     var c=readCfg();
+    if(c&&c.url){c.url=cleanUrl(c.url)}
     if(!c||!c.url||!c.key){show('setup');return}
     sb=window.supabase.createClient(c.url,c.key);
     sb.auth.getSession().then(function(r){
@@ -173,7 +180,7 @@ button:disabled{opacity:.55;cursor:default}
 
   $('f-setup').addEventListener('submit',function(e){
     e.preventDefault();
-    var url=$('s-url').value.trim().replace(/\/+$/,''),key=$('s-key').value.trim();
+    var url=cleanUrl($('s-url').value),key=$('s-key').value.trim().replace(/\s+/g,'');
     saveCfg({url:url,key:key});boot();
   });
   $('l-reset').onclick=function(){clearCfg();show('setup')};
