@@ -198,10 +198,14 @@ button:disabled{opacity:.55;cursor:default}
   function afterLogin(user){
     me=user;
     sb.from('profiles').select('role,is_active').eq('id',user.id).maybeSingle().then(function(r){
-      var p=r.data;
-      if(!p||p.role!=='admin'||!p.is_active){
+      var p=r.data,why=null;
+      if(r.error){why='Could not read your profile: '+r.error.message}
+      else if(!p){why='No profile found for user '+user.id+' ('+(user.email||'')+'). The profile id must match this user id.'}
+      else if(p.role!=='admin'){why='Your role is "'+p.role+'", not admin.'}
+      else if(!p.is_active){why='Your profile is marked inactive.'}
+      if(why){
         sb.auth.signOut();show('login');
-        var err=$('l-err');err.textContent='This account is not an active admin.';err.hidden=false;return;
+        var err=$('l-err');err.textContent=why;err.hidden=false;return;
       }
       loadSongs();
     });
